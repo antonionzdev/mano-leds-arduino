@@ -1,130 +1,132 @@
-# Mano → LEDs
+# Hand → LEDs
 
-### Control de LEDs por visión artificial con Arduino UNO R4 WiFi
+### LED control by computer vision with an Arduino UNO R4 WiFi
+
+**English** · [Español](README.es.md)
 
 ![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white)
 ![Arduino](https://img.shields.io/badge/Arduino-UNO%20R4%20WiFi-00878F?logo=arduino&logoColor=white)
 ![MediaPipe](https://img.shields.io/badge/MediaPipe-Hand%20Landmarker-0097A7)
-![OpenCV](https://img.shields.io/badge/OpenCV-visi%C3%B3n%20artificial-5C3EE8?logo=opencv&logoColor=white)
-![Licencia](https://img.shields.io/badge/Licencia-MIT-green)
+![OpenCV](https://img.shields.io/badge/OpenCV-computer%20vision-5C3EE8?logo=opencv&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-La webcam del portátil detecta la mano en tiempo real y **cada dedo que se estira enciende un LED** en una protoboard conectada a un Arduino UNO R4 WiFi. Un script de Python hace la visión artificial y manda el resultado por USB; el Arduino solo interpreta las órdenes y controla la electrónica.
+The laptop webcam tracks your hand in real time and **each finger you raise turns on one LED** on a breadboard wired to an Arduino UNO R4 WiFi. A Python script does the computer vision and sends the result over USB. The Arduino only reads the message and drives the electronics.
 
 <p align="center">
-  <img src="media/demo.gif" alt="Demostración: cada dedo estirado enciende un LED" width="520">
+  <img src="media/demo.gif" alt="Demo: each raised finger turns on one LED" width="520">
 </p>
 
-## Índice
+## Contents
 
-1. [Qué hace](#qué-hace)
-2. [Arquitectura](#arquitectura)
+1. [What it does](#what-it-does)
+2. [Architecture](#architecture)
 3. [Hardware](#hardware)
-4. [Esquema de conexión](#esquema-de-conexión)
-5. [Protocolo serie](#protocolo-serie)
-6. [Detección de dedos](#detección-de-dedos)
-7. [Instalación y uso](#instalación-y-uso)
-8. [Ajustes](#ajustes)
-9. [Pruebas realizadas](#pruebas-realizadas)
-10. [Problemas encontrados y soluciones](#problemas-encontrados-y-soluciones)
-11. [Detalle a tener en cuenta: corriente por pin](#detalle-a-tener-en-cuenta-corriente-por-pin)
-12. [Posibles mejoras](#posibles-mejoras)
-13. [Estructura del repositorio](#estructura-del-repositorio)
+4. [Wiring](#wiring)
+5. [Serial protocol](#serial-protocol)
+6. [Finger detection](#finger-detection)
+7. [Setup and use](#setup-and-use)
+8. [Tuning](#tuning)
+9. [Tests](#tests)
+10. [Problems and fixes](#problems-and-fixes)
+11. [Current per pin](#current-per-pin)
+12. [Possible improvements](#possible-improvements)
+13. [Repository layout](#repository-layout)
 
-## Qué hace
+## What it does
 
-- Detecta una mano con la webcam y localiza **21 puntos clave** (muñeca, nudillos, articulaciones y puntas de los dedos).
-- Decide qué dedos están estirados y cuáles doblados, sin importar la distancia a la cámara ni la orientación de la mano.
-- Envía ese estado por USB a la placa, que enciende o apaga **un LED por dedo**.
-- Mide además la distancia entre pulgar e índice (gesto de pellizco) para mover un **servo**. Esta parte está implementada en el código, pero no está conectada en la demo.
+- Detects one hand with the webcam and locates **21 landmarks** (wrist, knuckles, joints and fingertips).
+- Decides which fingers are raised, whatever the distance to the camera or the orientation of the hand.
+- Sends that state over USB to the board, which switches **one LED per finger**.
+- Measures the distance between thumb and index finger (a pinch) to move a **servo**. The code supports this, but the servo is not connected in the demo.
 
-## Arquitectura
+## Architecture
 
-![Arquitectura del sistema](media/arquitectura.svg)
+![System architecture](media/arquitectura.svg)
 
-| Etapa | Dónde se ejecuta | Qué hace |
+| Stage | Where it runs | What it does |
 |---|---|---|
-| Captura | Ordenador (OpenCV) | Lee el vídeo de la webcam fotograma a fotograma |
-| Detección | Ordenador (MediaPipe) | Obtiene los 21 puntos de la mano con el modelo *Hand Landmarker* |
-| Lógica de gestos | Ordenador (Python) | Convierte los puntos en "dedo estirado / doblado" y filtra el ruido |
-| Comunicación | Cable USB | Una línea de texto cada vez que cambia el estado, a 115200 baudios |
-| Actuación | Arduino UNO R4 WiFi | Lee la línea, enciende los LED y mueve el servo si lo hay |
+| Capture | Computer (OpenCV) | Reads the webcam video frame by frame |
+| Detection | Computer (MediaPipe) | Gets the 21 hand points with the *Hand Landmarker* model |
+| Gesture logic | Computer (Python) | Turns the points into "raised / folded" and filters noise |
+| Communication | USB cable | One line of text each time the state changes, at 115200 baud |
+| Output | Arduino UNO R4 WiFi | Reads the line, switches the LEDs and moves the servo if there is one |
 
-El reparto es deliberado: la parte pesada (imagen) se hace en el ordenador y el microcontrolador queda libre para lo que se le da bien, controlar pines.
+The split is deliberate. The heavy work (images) stays on the computer, and the microcontroller does what it is good at: driving pins.
 
 ## Hardware
 
-| Cantidad | Componente | Notas |
+| Qty | Part | Notes |
 |---|---|---|
-| 1 | Arduino UNO R4 WiFi | Lógica de 5 V |
-| 1 | Cable USB-C **con datos** | Los cables solo de carga no sirven (ver [problemas](#problemas-encontrados-y-soluciones)) |
-| 1 | Protoboard | |
-| 5 | LED | Uno por dedo |
-| 5 | Resistencias de 220 Ω | Ver [corriente por pin](#detalle-a-tener-en-cuenta-corriente-por-pin) |
-| — | Cables jumper macho-macho | |
-| 1 | Portátil con webcam | |
-| 1 | *Opcional:* servo 9 g | Para el control por pellizco |
+| 1 | Arduino UNO R4 WiFi | 5 V logic |
+| 1 | USB-C cable **with data lines** | Charge-only cables do not work (see [problems](#problems-and-fixes)) |
+| 1 | Breadboard | |
+| 5 | LEDs | One per finger |
+| 5 | 220 Ω resistors | See [current per pin](#current-per-pin) |
+| — | Male-to-male jumper wires | |
+| 1 | Laptop with a webcam | |
+| 1 | *Optional:* 9 g servo | For pinch control |
 
-## Esquema de conexión
+## Wiring
 
-![Esquema de conexión](media/esquema.svg)
+![Wiring diagram](media/esquema.svg)
 
-| Dedo | Pin Arduino |
+| Finger | Arduino pin |
 |---|---|
-| Pulgar | D2 |
-| Índice | D3 |
-| Corazón | D4 |
-| Anular | D5 |
-| Meñique | D6 |
-| *Servo (señal, opcional)* | D9 |
+| Thumb | D2 |
+| Index | D3 |
+| Middle | D4 |
+| Ring | D5 |
+| Little | D6 |
+| *Servo (signal, optional)* | D9 |
 
-Cada LED se conecta así: **pin digital → resistencia → LED (pata larga, el ánodo, hacia la resistencia) → GND**. El servo opcional lleva la señal a D9, el cable rojo a 5 V y el marrón o negro a GND.
+Each LED is wired like this: **digital pin → resistor → LED (long leg, the anode, towards the resistor) → GND**. The optional servo takes its signal from D9, with the red wire to 5 V and the brown or black wire to GND.
 
 <p align="center">
-  <img src="media/montaje.jpg" alt="Montaje en la protoboard" width="420">
-  <img src="media/leds-encendidos.jpg" alt="LEDs encendidos" width="420">
+  <img src="media/montaje.jpg" alt="Breadboard assembly" width="420">
+  <img src="media/leds-encendidos.jpg" alt="LEDs on" width="420">
 </p>
 
-## Protocolo serie
+## Serial protocol
 
-Python envía una línea de texto cada vez que cambia el estado de los dedos o del servo (no en cada fotograma), a **115200 baudios**:
+Python sends one line of text each time the fingers or the servo change (not on every frame), at **115200 baud**:
 
 ```
 10110,87\n
 ```
 
-| Posición | Contenido | Valores |
+| Position | Content | Values |
 |---|---|---|
-| Caracteres 0–4 | Estado de cada dedo, en orden pulgar → meñique | `1` = estirado, `0` = doblado |
-| Carácter 5 | Separador | `,` |
-| Desde el carácter 6 | Ángulo del servo | Entero de 0 a 180 |
+| Characters 0–4 | State of each finger, thumb → little | `1` = raised, `0` = folded |
+| Character 5 | Separator | `,` |
+| From character 6 | Servo angle | Integer from 0 to 180 |
 
-En el ejemplo, `10110,87` significa: pulgar, corazón y anular estirados; índice y meñique doblados; servo a 87°. Al cerrar el programa, Python envía `00000,90` para dejar los LED apagados y el servo en reposo.
+Here `10110,87` means: thumb, middle and ring raised, index and little folded, servo at 87°. When the program closes, Python sends `00000,90` to turn the LEDs off and park the servo.
 
-Usar texto en lugar de bytes binarios hace que se pueda depurar a simple vista desde el Monitor Serie del IDE.
+Using text instead of binary bytes makes it easy to debug by eye from the IDE's Serial Monitor.
 
-## Detección de dedos
+## Finger detection
 
-Todas las distancias se normalizan con el **tamaño de la mano** (distancia entre la muñeca y la base del dedo corazón, puntos 0 y 9 de MediaPipe). Así el resultado no depende de lo cerca que esté la mano de la cámara ni de cómo esté girada.
+All distances are normalised by the **size of the hand** (from the wrist to the base of the middle finger, MediaPipe points 0 and 9). The result does not depend on how close the hand is to the camera or how it is rotated.
 
-| Elemento | Criterio |
+| Element | Rule |
 |---|---|
-| Índice, corazón, anular, meñique | Estirado si la punta está **más lejos de la muñeca** que la articulación intermedia (PIP). Al doblar el dedo, la punta vuelve hacia la palma |
-| Pulgar | Estirado si la distancia punta (4) – base del índice (5), dividida entre el tamaño de la mano, supera `UMBRAL_PULGAR` (0,55) |
-| Pellizco (servo) | Distancia punta del pulgar (4) – punta del índice (8) entre el tamaño de la mano; se traduce linealmente de 0,15 → 0° a 1,00 → 180° |
-| Filtrado de LED | Votación por mayoría entre los últimos 3 fotogramas, para evitar parpadeos |
-| Filtrado del servo | Suavizado exponencial (factor 0,3) |
+| Index, middle, ring, little | Raised if the tip is **further from the wrist** than the middle joint (PIP). When the finger folds, the tip comes back towards the palm |
+| Thumb | Raised if the distance from its tip (4) to the base of the index finger (5), divided by the hand size, is above `UMBRAL_PULGAR` (0.55) |
+| Pinch (servo) | Distance from thumb tip (4) to index tip (8) divided by the hand size, mapped linearly from 0.15 → 0° to 1.00 → 180° |
+| LED filter | Majority vote over the last 3 frames, to avoid flicker |
+| Servo filter | Exponential smoothing (factor 0.3) |
 
-## Instalación y uso
+## Setup and use
 
-### 1. Placa
+### 1. Board
 
-1. Instala el [Arduino IDE](https://www.arduino.cc/en/software) y, desde el Gestor de placas, el paquete **Arduino UNO R4 Boards**.
-2. Abre `mano_leds.ino`, selecciona *Arduino UNO R4 WiFi* y su puerto, y súbelo.
-3. Al arrancar, los LED se encienden de uno en uno: es una comprobación del cableado.
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) and, from the Boards Manager, the **Arduino UNO R4 Boards** package.
+2. Open `mano_leds.ino`, select *Arduino UNO R4 WiFi* and its port, and upload it.
+3. On start-up the LEDs light one by one. This is a wiring check.
 
-### 2. Ordenador
+### 2. Computer
 
-Requiere Python 3.9 o superior.
+Requires Python 3.9 or later.
 
 ```bash
 git clone https://github.com/antonionzdev/mano-leds-arduino.git
@@ -132,97 +134,99 @@ cd mano-leds-arduino
 pip install -r requirements.txt
 ```
 
-### 3. Ejecutar
+### 3. Run
 
-Cierra el Monitor Serie del IDE (solo un programa puede usar el puerto a la vez) y ejecuta:
+Close the IDE's Serial Monitor (only one program can use the port at a time) and run:
 
 ```bash
 python mano_leds.py --puerto COM4
 ```
 
-Cambia `COM4` por el puerto de tu placa (en Linux, algo como `/dev/ttyACM0`). Opciones disponibles:
+Replace `COM4` with your board's port (on Linux, something like `/dev/ttyACM0`). Options:
 
-| Opción | Descripción |
+| Option | Description |
 |---|---|
-| `--puerto` | Puerto serie de la placa |
-| `--camara` | Índice de la cámara (por defecto 0; prueba `1` si no se abre) |
-| `--sin-placa` | Solo cámara y detección, sin Arduino; sirve para probar la parte de visión |
+| `--puerto` | Serial port of the board |
+| `--camara` | Camera index (0 by default; try `1` if it does not open) |
+| `--sin-placa` | Camera and detection only, without the Arduino, to test the vision part |
 
-La primera vez descarga el modelo `hand_landmarker.task` de Google (unos pocos MB). Se sale pulsando **q** o **Esc** con la ventana de la cámara seleccionada.
+The first run downloads Google's `hand_landmarker.task` model (a few MB). Press **q** or **Esc** with the camera window selected to quit.
 
-## Ajustes
+The code, comments and option names are in Spanish.
 
-Al principio de `mano_leds.py` hay constantes que se pueden cambiar si algún gesto no responde bien. La ventana de la cámara muestra los valores en vivo para ayudar a calibrarlas.
+## Tuning
 
-| Constante | Qué controla |
+The constants at the top of `mano_leds.py` can be changed if a gesture does not respond well. The camera window shows live values to help calibrate them.
+
+| Constant | What it controls |
 |---|---|
-| `UMBRAL_PULGAR` | A partir de qué distancia el pulgar cuenta como estirado |
-| `PELLIZCO_CERRADO` | Valor del pellizco con los dedos juntos (servo a 0°) |
-| `PELLIZCO_ABIERTO` | Valor del pellizco con los dedos separados (servo a 180°) |
-| `SUAVIZADO` | Cuánto se suaviza el movimiento del servo |
+| `UMBRAL_PULGAR` | Distance from which the thumb counts as raised |
+| `PELLIZCO_CERRADO` | Pinch value with the fingers together (servo at 0°) |
+| `PELLIZCO_ABIERTO` | Pinch value with the fingers apart (servo at 180°) |
+| `SUAVIZADO` | How much the servo movement is smoothed |
 
-## Pruebas realizadas
+## Tests
 
-| Elemento | Detalle |
+| Item | Detail |
 |---|---|
-| Sistema operativo | Windows |
+| Operating system | Windows |
 | Python | 3.14 |
 | MediaPipe | 1.2.2 |
-| Placa | Arduino UNO R4 WiFi (puerto COM4) |
-| Cámara | Webcam integrada del portátil |
-| Resultado | Los 5 LED responden a cada dedo de forma independiente |
+| Board | Arduino UNO R4 WiFi (port COM4) |
+| Camera | Built-in laptop webcam |
+| Result | The 5 LEDs respond to each finger independently |
 
-El servo está implementado en el código pero **no se ha probado en hardware**.
+The servo is supported in the code but **has not been tested on hardware**.
 
-## Problemas encontrados y soluciones
+## Problems and fixes
 
-| Problema | Causa | Solución |
+| Problem | Cause | Fix |
 |---|---|---|
-| La placa no aparece como puerto en el IDE | El cable USB solo cargaba, no transmitía datos | Usar un cable con datos (de cuatro cables probados, solo uno funcionaba) |
-| Error al abrir el puerto desde Python | El Monitor Serie del IDE tenía el puerto ocupado | Cerrar el Monitor Serie antes de ejecutar el script |
-| Los ejemplos de MediaPipe no funcionan (`mp.solutions`) | Esa API antigua ya no existe en las versiones actuales | Usar la API nueva `HandLandmarker`, que necesita el archivo de modelo `.task` (el script lo descarga solo) |
-| LED con comportamiento extraño antes de subir el sketch | La placa seguía ejecutando un programa anterior | Subir `mano_leds.ino`; si el IDE no detecta la placa, pulsar dos veces RESET para entrar en el *bootloader* |
+| The board does not show up as a port in the IDE | The USB cable only charged and carried no data | Use a data cable (of four cables tried, only one worked) |
+| Error opening the port from Python | The IDE's Serial Monitor was holding the port | Close the Serial Monitor before running the script |
+| MediaPipe examples do not work (`mp.solutions`) | That old API no longer exists in current versions | Use the new `HandLandmarker` API, which needs the `.task` model file (the script downloads it) |
+| LEDs behave oddly before the sketch is uploaded | The board was still running an earlier program | Upload `mano_leds.ino`. If the IDE does not detect the board, press RESET twice to enter the *bootloader* |
 
-## Detalle a tener en cuenta: corriente por pin
+## Current per pin
 
-Los pines digitales del UNO R4 WiFi admiten como máximo **8 mA** cada uno. Con una única resistencia de 220 Ω, cada LED consume algo más que eso. Con tensiones directas típicas (≈2 V rojo y amarillo, ≈3 V azul y blanco):
+Each digital pin of the UNO R4 WiFi is rated for **8 mA** at most. With a single 220 Ω resistor, each LED draws a little more than that. With typical forward voltages (≈2 V red and yellow, ≈3 V blue and white):
 
 `I = (5 V − Vf) / R`
 
-| LED | Cálculo con 220 Ω | Corriente |
+| LED | Calculation with 220 Ω | Current |
 |---|---|---|
-| Rojo (≈2,0 V) | (5 − 2,0) / 220 | ≈ 13,6 mA |
-| Amarillo (≈2,1 V) | (5 − 2,1) / 220 | ≈ 13,2 mA |
-| Azul / blanco (≈3,0 V) | (5 − 3,0) / 220 | ≈ 9,1 mA |
+| Red (≈2.0 V) | (5 − 2.0) / 220 | ≈ 13.6 mA |
+| Yellow (≈2.1 V) | (5 − 2.1) / 220 | ≈ 13.2 mA |
+| Blue / white (≈3.0 V) | (5 − 3.0) / 220 | ≈ 9.1 mA |
 
-Este montaje usa **una resistencia de 220 Ω por LED**, así que funciona ligeramente por encima de la especificación. Para dejarlo dentro de ella, lo recomendable es poner **dos resistencias de 220 Ω en serie por LED** (440 Ω), con lo que la corriente baja a unos 6,8 / 6,6 / 4,5 mA. Otra opción es alimentar los LED mediante transistores.
+This build uses **one 220 Ω resistor per LED**, so it runs above the specification. To stay within it, use **two 220 Ω resistors in series per LED** (440 Ω), which lowers the current to about 6.8 / 6.6 / 4.5 mA. Driving the LEDs through transistors is another option.
 
-Los valores de Vf son típicos de hoja de datos, no medidos en estos LED. En la demo todo funcionó correctamente, pero un diseño pensado para durar debería respetar el límite.
+The Vf values are typical datasheet figures, not measured on these LEDs. Everything worked in the demo, but a design meant to last should respect the limit.
 
-## Posibles mejoras
+## Possible improvements
 
-- Montar el servo y controlarlo con el pellizco (el código ya lo soporta).
-- Reconocer gestos concretos (puño, paz, "ok") en lugar de contar dedos.
-- Pasar de LED a otros actuadores: un relé, un brazo robótico, etc.
-- Manejar con limpieza la interrupción con Ctrl+C.
-- Añadir una segunda mano y mapear sus dedos a otras salidas.
+- Fit the servo and control it with the pinch (the code already supports it).
+- Recognise specific gestures (fist, peace, "ok") instead of counting fingers.
+- Move from LEDs to other outputs, such as a relay or a robotic arm.
+- Handle Ctrl+C cleanly.
+- Add a second hand and map its fingers to other outputs.
 
-## Estructura del repositorio
+## Repository layout
 
 ```
 mano-leds-arduino/
-├── mano_leds.py        Script de Python: cámara, detección de la mano y envío por serie
-├── mano_leds.ino       Sketch de Arduino: recibe el mensaje y controla LED y servo
-├── requirements.txt    Dependencias de Python
-├── LICENSE             Licencia MIT
-└── media/              Demo, fotos del montaje y esquemas
+├── mano_leds.py        Python script: camera, hand detection and serial output
+├── mano_leds.ino       Arduino sketch: reads the message and drives LEDs and servo
+├── requirements.txt    Python dependencies
+├── LICENSE             MIT license
+└── media/              Demo, photos and diagrams
 ```
 
-## Autor
+## Author
 
-**Antonio Navarro** · Técnico en electrónica, estudiante del Grado Superior en Mantenimiento Electrónico · Málaga, España
+**Antonio Navarro** · Electronics technician in training, Málaga, Spain
 [github.com/antonionzdev](https://github.com/antonionzdev)
 
-## Licencia
+## License
 
-Distribuido bajo licencia MIT. Consulta el archivo [LICENSE](LICENSE).
+Released under the MIT license. See [LICENSE](LICENSE).
